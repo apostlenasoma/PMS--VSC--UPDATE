@@ -1,4 +1,4 @@
-const API_URL = 'https://script.google.com/macros/s/AKfycbwa5kC9PJfNb05IG2Fj03obd16t92b9fp6yV7gFUEBeG8onBAr-rDMta_JqX7gYj4WTPQ/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxYMLso9DhVEu82XR1iCTcgkZdeX4kOeUJlg_fo-MNHLak1jlXRmcNERUkP0q-GpixjGg/exec';
 const PAYSTACK_KEY = 'pk_test_your_public_key_here';
 const SESSION_KEY = 'pms_portal_session';
 
@@ -77,7 +77,6 @@ function updateSessionState(sessionsList, activeSess) {
 
 	refreshArchiveBanner();
 }
-
 function refreshArchiveBanner() {
 	const b = $('archBanner');
 	if (!b) return;
@@ -151,15 +150,15 @@ function initDashboard() {
 		$('term').innerHTML = CF.terms.map(t => '<option>' + esc(t) + '</option>').join('');
 	}
 
-if ($('ucls') && CF.classes) {
-	$('ucls').style.cssText = 'display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0;';
-	$('ucls').innerHTML = CF.classes.map(c =>
-		'<label style="display:inline-flex;align-items:center;gap:4px;margin:0;width:auto;cursor:pointer;white-space:nowrap;">' +
-		esc(c) +
-		' <input type="checkbox" class="ucls_cb" value="' + esc(c) + '" style="width:auto;margin:0;">' +
-		'</label>'
-	).join('');
-}
+	if ($('ucls') && CF.classes) {
+		$('ucls').style.cssText = 'display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0;';
+		$('ucls').innerHTML = CF.classes.map(c =>
+			'<label style="display:inline-flex;align-items:center;gap:4px;margin:0;width:auto;cursor:pointer;white-space:nowrap;">' +
+			esc(c) +
+			' <input type="checkbox" class="ucls_cb" value="' + esc(c) + '" style="width:auto;margin:0;">' +
+			'</label>'
+		).join('');
+	}
 
 	updateSessionState(sessList, CF.session);
 
@@ -264,6 +263,9 @@ async function loadSubjects(auto) {
 	try {
 		const a = await apiGet({ action: 'getSubjects', token: T, cls: $('cls').value });
 		fill('sub', a);
+		if ($('cbtStaffBox') && $('cbtStaffBox').style.display !== 'none') {
+			loadCbtSubjectStatusesUI();
+		}
 		if (auto) loadStudents();
 	} catch (e) {
 		$('msg').textContent = e.message;
@@ -288,6 +290,9 @@ function changed(which) {
 	if (U.role === 'Admin' && (which === 'term' || which === 'sess')) {
 		loadAdminReleaseAndLogo();
 	}
+	if ($('cbtStaffBox') && $('cbtStaffBox').style.display !== 'none' && (which === 'cls' || which === 'term')) {
+		loadCbtSubjectStatusesUI();
+	}
 	if (which === 'cls') {
 		loadSubjects(SHOWN);
 		if (MODE === 'skills') loadSkills();
@@ -300,7 +305,6 @@ function changed(which) {
 		listReports();
 	}
 }
-
 function arm(k, b) {
 	if (ARM === k) { ARM = ''; return true; }
 	ARM = k; b.textContent = 'Sure?';
@@ -769,7 +773,6 @@ async function loadSkills() {
 		$('msg').textContent = e.message;
 	}
 }
-
 function tgl(i) { const b = $('skb' + i); b.style.display = b.style.display === 'none' ? 'block' : 'none'; }
 function skStatus(i) {
 	let n = 0;
@@ -984,14 +987,19 @@ async function loadStudentCbtExams() {
 		CBT.exams = res.exams || [];
 		const sel = $('cbtExamSelect');
 		if (!CBT.exams.length) {
-			sel.innerHTML = 'No active CBT exams for ' + esc(res.cls) + ' (' + esc(term) + ')';
-			$('cbtExamInfo').textContent = 'No active CBT exams right now.';
+			sel.innerHTML = '<option value="">No CBT exams scheduled for ' + esc(res.cls) + ' (' + esc(term) + ')</option>';
+			$('cbtExamInfo').textContent = 'No CBT exams scheduled for this term yet.';
 			$('cbtStartBtn').disabled = true;
+			$('cbtStartBtn').textContent = 'Start CBT Exam';
 			return;
 		}
-		sel.innerHTML = CBT.exams.map((ex, i) =>
-			'<option value="' + i + '">' + esc(ex.subject) + ' (' + ex.question_count + ' Qs • ' + ex.duration_minutes + ' mins) — ' + esc(ex.status) + '</option>'
-		).join('');
+		sel.innerHTML = CBT.exams.map((ex, i) => {
+			const openLabel = ex.is_open ? 'OPEN' : 'CLOSED';
+			const extra = ex.status === 'SUBMITTED' ? ' — SUBMITTED' : (' — ' + openLabel);
+			return '<option value="' + i + '">' +
+				esc(ex.subject) + ' (' + ex.question_count + ' Qs • ' + ex.duration_minutes + ' mins)' + esc(extra) +
+				'</option>';
+		}).join('');
 		sel.onchange = updateCbtExamInfo_;
 		updateCbtExamInfo_();
 	} catch (e) {
@@ -1008,8 +1016,12 @@ function updateCbtExamInfo_() {
 		$('cbtExamInfo').textContent = 'Submitted! Score: ' + ex.correct_count + '/60 | EOB: ' + ex.eob_score + '/40';
 		$('cbtStartBtn').disabled = true;
 		$('cbtStartBtn').textContent = 'Already Submitted';
+	} else if (!ex.is_open) {
+		$('cbtExamInfo').textContent = 'CLOSED: ' + ex.subject + ' is not open for writing yet. Wait for Admin to open it.';
+		$('cbtStartBtn').disabled = true;
+		$('cbtStartBtn').textContent = 'Subject Closed';
 	} else {
-		$('cbtExamInfo').textContent = 'Duration: ' + ex.duration_minutes + ' minutes | 60 Objective Questions (40 Marks EOB)';
+		$('cbtExamInfo').textContent = 'OPEN — Duration: ' + ex.duration_minutes + ' minutes | 60 Objective Questions (40 Marks EOB)';
 		$('cbtStartBtn').disabled = false;
 		$('cbtStartBtn').textContent = ex.status === 'IN_PROGRESS' ? 'Resume CBT Exam' : 'Start CBT Exam';
 	}
@@ -1019,6 +1031,11 @@ async function startCbtUI() {
 	const i = Number($('cbtExamSelect').value);
 	const ex = CBT.exams.at(i);
 	if (!ex) return;
+	if (!ex.is_open && ex.status !== 'SUBMITTED') {
+		$('cbtStartBtn').disabled = true;
+		$('cbtExamInfo').textContent = 'CLOSED: ' + ex.subject + ' is not open for writing yet.';
+		return;
+	}
 	$('cbtStartBtn').disabled = true;
 	$('cbtExamInfo').textContent = 'Starting exam, please wait...';
 	try {
@@ -1044,7 +1061,7 @@ async function startCbtUI() {
 		renderCbtPalette_();
 		startCbtTimer_();
 	} catch (e) {
-		$('cbtStartBtn').disabled = false;
+		updateCbtExamInfo_();
 		$('cbtExamInfo').textContent = e.message;
 	}
 }
@@ -1109,7 +1126,6 @@ function jumpCbt(i) {
 	renderCbtQuestion_();
 	renderCbtPalette_();
 }
-
 function renderCbtPalette_() {
 	$('cbtPalette').innerHTML = CBT.questions.map((q, i) => {
 		const isCurrent = i === CBT.idx;
@@ -1164,7 +1180,9 @@ async function submitCbtNow_(isAutoTimeout) {
 // ---------- STAFF / ADMIN CBT SETUP HELPERS ----------
 function toggleCbtStaff() {
 	const box = $('cbtStaffBox');
-	box.style.display = box.style.display === 'none' ? 'block' : 'none';
+	const show = box.style.display === 'none';
+	box.style.display = show ? 'block' : 'none';
+	if (show) loadCbtSubjectStatusesUI();
 }
 
 async function saveCbtConfigUI() {
@@ -1180,6 +1198,60 @@ async function saveCbtConfigUI() {
 			isActive: $('cbtActive').value === 'TRUE'
 		});
 		$('cbtStaffMsg').textContent = msg;
+		await loadCbtSubjectStatusesUI();
+	} catch (e) {
+		$('cbtStaffMsg').textContent = e.message;
+	}
+}
+
+async function setCbtSubjectOpenUI(openFlag) {
+	if ($('cbtActive')) $('cbtActive').value = openFlag ? 'TRUE' : 'FALSE';
+	await saveCbtConfigUI();
+}
+
+async function loadCbtSubjectStatusesUI() {
+	const wrap = $('cbtSubjectStatusList');
+	if (!wrap || !$('cls') || !$('term')) return;
+	const cls = $('cls').value;
+	const term = $('term').value;
+	try {
+		const list = await apiGet({ action: 'listCbtExamStatuses', token: T, cls: cls, term: term });
+		if (!Array.isArray(list) || !list.length) {
+			wrap.innerHTML = '<small>No CBT subjects for ' + esc(cls) + '.</small>';
+			return;
+		}
+		wrap.innerHTML =
+			'<div class="wrap"><table>' +
+			'<tr><th>Subject</th><th>Questions</th><th>Duration</th><th>Status</th><th>Action</th></tr>' +
+			list.map(item =>
+				'<tr>' +
+				'<td>' + esc(item.subject) + '</td>' +
+				'<td>' + item.question_count + '</td>' +
+				'<td>' + item.duration_minutes + 'm</td>' +
+				'<td style="font-weight:bold;color:' + (item.is_open ? '#15803d' : '#b91c1c') + ';">' + (item.is_open ? 'OPEN' : 'CLOSED') + '</td>' +
+				'<td><button type="button" class="sm ' + (item.is_open ? '' : 'green') + '" style="' + (item.is_open ? 'background:#b91c1c;' : '') + '" onclick="quickToggleCbtSub(&quot;' + esc(item.subject) + '&quot;,' + (!item.is_open) + ',' + item.duration_minutes + ')">' + (item.is_open ? 'Close' : 'Open') + '</button></td>' +
+				'</tr>'
+			).join('') +
+			'</table></div>';
+	} catch (e) {
+		wrap.innerHTML = '<small style="color:#b91c1c;">' + esc(e.message) + '</small>';
+	}
+}
+
+async function quickToggleCbtSub(subject, openFlag, durationMinutes) {
+	$('cbtStaffMsg').textContent = (openFlag ? 'Opening ' : 'Closing ') + subject + '...';
+	try {
+		const msg = await apiPost({
+			action: 'saveCbtExamConfig',
+			token: T,
+			cls: $('cls').value,
+			subject: subject,
+			term: $('term').value,
+			durationMinutes: Number(durationMinutes) || Number($('cbtDur').value) || 45,
+			isActive: Boolean(openFlag)
+		});
+		$('cbtStaffMsg').textContent = msg;
+		await loadCbtSubjectStatusesUI();
 	} catch (e) {
 		$('cbtStaffMsg').textContent = e.message;
 	}
@@ -1218,6 +1290,7 @@ async function uploadCbtQuestionsUI() {
 			questions: questions
 		});
 		$('cbtStaffMsg').textContent = msg;
+		await loadCbtSubjectStatusesUI();
 	} catch (e) {
 		$('cbtStaffMsg').textContent = e.message;
 	}
@@ -1336,7 +1409,6 @@ async function handlePassportUpload(input) {
 		}
 	});
 }
-
 async function removePassportUI() {
 	if ($('passportMsg')) $('passportMsg').textContent = 'Removing passport photo...';
 	try {

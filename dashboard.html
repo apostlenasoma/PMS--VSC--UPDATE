@@ -93,15 +93,21 @@
 
 		<div id="cbtStaffBox" class="card" style="display:none">
 			<h3>CBT Exam &amp; 60-Question Setup (JSS1 – SS3)</h3>
-			<p style="font-size:13px;margin:4px 0 8px;">Select Class (JSS1–SS3), Subject, Session, and Term above, then set exam duration/status or upload 60 objective questions (EOB = 40 marks, rounded up; ETH = 20 marks manual).</p>
+			<p style="font-size:13px;margin:4px 0 8px;">Select Class (JSS1–SS3), Subject, Session, and Term above, then set exam duration and upload 60 objective questions (EOB = 40 marks, rounded up; ETH = 20 marks manual).</p>
 			<label>Duration (Minutes)</label>
 			<input id="cbtDur" type="number" value="45" min="5" max="180">
 			<label>Exam Status</label>
 			<select id="cbtActive">
-				<option value="TRUE">Active (Visible to Students)</option>
-				<option value="FALSE">Inactive (Hidden)</option>
+				<option value="TRUE">OPEN (Visible &amp; Writable by Students)</option>
+				<option value="FALSE">CLOSED (Locked — Students Cannot Write)</option>
 			</select>
-			<button type="button" class="green" onclick="saveCbtConfigUI()">Save CBT Exam Settings</button>
+			<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+				<button type="button" class="green" onclick="saveCbtConfigUI()">Save CBT Exam Settings</button>
+				<button type="button" class="green" onclick="setCbtSubjectOpenUI(true)">Open Selected Subject</button>
+				<button type="button" style="background:#b91c1c;" onclick="setCbtSubjectOpenUI(false)">Close Selected Subject</button>
+				<button type="button" class="sm" onclick="loadCbtSubjectStatusesUI()">Refresh Subject Statuses</button>
+			</div>
+			<div id="cbtSubjectStatusList" style="margin-top:10px;"></div>
 			<hr style="margin:12px 0;">
 			<label>Upload / Replace Questions (JSON array or pipe-separated lines: <code>Question | Option A | Option B | Option C | Option D | Correct(A/B/C/D)</code>)</label>
 			<textarea id="cbtBulk" rows="8" style="width:100%;font-family:monospace;font-size:12px;" placeholder="What is the SI unit of force? | Joule | Newton | Watt | Pascal | B"></textarea>
@@ -129,7 +135,7 @@
 		<div id="cbtStudentBox" class="card" style="display:none">
 			<h3>CBT Objective Examination (60 Questions = 40 Marks EOB)</h3>
 			<div id="cbtLobby">
-				<label>Available CBT Subject</label>
+				<label>CBT Subject List</label>
 				<select id="cbtExamSelect"></select>
 				<p id="cbtExamInfo" style="margin:6px 0;font-weight:bold;"></p>
 				<button type="button" class="green" id="cbtStartBtn" onclick="startCbtUI()">Start CBT Exam</button>
@@ -175,6 +181,6 @@
 		<p id="msg"></p>
 	</div>
 
-	<script src="script.js?v=4"></script>
+	<script src="script.js?v=5"></script>
 </body>
 </html>
